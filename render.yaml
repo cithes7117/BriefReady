@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: briefready-team-cithes
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT backend.wsgi:application
+    envVars:
+      - key: BRIEFREADY_HOST
+        value: 0.0.0.0
+      - key: BRIEFREADY_ALLOWED_ORIGINS
+        value: "*"

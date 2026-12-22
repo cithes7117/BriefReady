@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Project Brief Review | Team Cithes</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">BR</div>
+        <div class="brand-text">
+          <h1>BriefReady <span class="brand-pill">Zero-Assumption Review</span></h1>
+          <p class="brand-sub">Separate confirmed scope from vague wording &amp; missing decisions — before work begins.</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="privacy-chip" title="Requests are processed ephemerally in memory and never stored on the server">
+          &#128274; Zero Server Storage
+        </span>
+        <button id="btnDrafts" class="btn btn-sm" type="button" aria-label="Open local saved drafts">
+          &#128193; Local Drafts (<span id="draftCount">0</span>)
+        </button>
+        <button id="btnInfo" class="btn btn-sm" type="button">
+          &#8505;&#65039; How It Works
+        </button>
+        <button id="btnTheme" class="btn btn-sm" type="button" aria-label="Toggle dark or light theme">
+          &#127769; Dark
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT COLUMN: Input + Side-by-Side Highlighted Original Request + Grounding Audit -->
+    <section class="column" aria-label="Client project request input and source inspector">
+      <div class="card" id="inputCard">
+        <div class="card-header">
+          <h2 class="card-title">&#128203; 1. Paste Client Project Request</h2>
+          <button id="btnClear" class="btn btn-ghost btn-sm" type="button">Clear</button>
+        </div>
+        <div class="card-body">
+          <div class="samples-bar" id="samplesBar" aria-label="Quick sample requests">
+            <span class="samples-label">Try sample:</span>
+          </div>
+
+          <label for="requestInput" class="hidden">Client project request text</label>
+          <textarea
+            id="requestInput"
+            class="request-textarea"
+            placeholder="Paste an email, WhatsApp chat, or DM from a client here...&#10;&#10;Example: Build a modern website quickly for our bakery with standard features."
+            maxlength="15000"
+          ></textarea>
+
+          <div class="input-footer">
+            <span class="char-meta"><span id="charCount">0</span> / 15,000 chars &bull; Shortcut: <strong>Ctrl + Enter</strong></span>
+            <button id="btnAnalyze" class="btn btn-primary" type="button">
+              &#10024; Review &amp; Build Brief
+            </button>
+          </div>
+
+          <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+        </div>
+      </div>
+
+      <!-- Original Request Side-by-Side Highlighted Inspector -->
+      <div class="card hidden" id="sourceInspectorCard">
+        <div class="card-header">
+          <h2 class="card-title">&#128269; Original Wording (Verbatim Source)</h2>
+          <div class="legend-row">
+            <span class="legend-item"><span class="dot dot-confirmed"></span> Confirmed</span>
+            <span class="legend-item"><span class="dot dot-unclear"></span> Unclear / Vague</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="annotatedSource" class="annotated-box" tabindex="0" aria-label="Original pasted project request with verified phrase highlights"></div>
+          <p class="char-meta" style="margin: 8px 0 0;">
+            Tip: Click any quoted phrase in the right panel to jump directly to its exact source wording here.
+          </p>
+        </div>
+      </div>
+
+      <!-- Grounding Verification & PII Privacy Guard -->
+      <div class="card hidden" id="auditGuardCard">
+        <div class="card-header">
+          <h2 class="card-title">&#128737;&#65039; Grounding &amp; Privacy Guard</h2>
+        </div>
+        <div class="card-body audit-strip">
+          <div class="grounding-badge">
+            <span><strong>Hallucination Guard:</strong> <span id="groundingText">Verified</span></span>
+            <span class="badge badge-confirmed" id="groundingCount">0 / 0 verified</span>
+          </div>
+          <div id="piiContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Review Workbench -->
+    <section class="column" aria-label="BriefReady structured review workbench">
+      <div class="card" id="workbenchCard">
+        <div id="emptyState" class="empty-state">
+          <div style="font-size: 38px;" aria-hidden="true">&#128221;</div>
+          <h3>Ready to audit a client request without guesswork</h3>
+          <p>
+            Paste any chat message or email on the left (or click a sample chip above) to separate
+            <strong>Confirmed</strong> facts, flag <strong>Unclear</strong> wording, spot <strong>Missing</strong> decisions,
+            and generate an editable brief + client questions.
+          </p>
+          <button id="btnTryClassic" class="btn btn-primary" type="button">
+            Load Classic Example (&ldquo;Build a modern website quickly...&rdquo;)
+          </button>
+        </div>
+
+        <div id="reviewContainer" class="hidden">
+          <!-- Metrics Overview -->
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Brief Readiness</span>
+              <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
+                <span class="metric-value" id="metricScore">0%</span>
+                <span class="badge badge-high" id="metricRisk">High Risk</span>
+              </div>
+              <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" id="scoreBar" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Confirmed</span>
+              <span class="metric-value" style="color:var(--confirmed-dot);" id="metricConfirmed">0</span>
+              <span class="metric-sub">Verbatim cited</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Unclear</span>
+              <span class="metric-value" style="color:var(--unclear-dot);" id="metricUnclear">0</span>
+              <span class="metric-sub">Vague wording</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Missing</span>
+              <span class="metric-value" style="color:var(--missing-dot);" id="metricMissing">0</span>
+              <span class="metric-sub">Open decisions</span>
+            </div>
+          </div>
+
+          <!-- Export & Copy Action Bar -->
+          <div class="export-bar">
+            <div class="export-group">
+              <button id="btnCopyBrief" class="btn btn-primary btn-sm" type="button">&#128203; Copy Brief (MD)</button>
+              <button id="btnCopyQuestions" class="btn btn-sm" type="button">&#128172; Copy Client Questions</button>
+              <button id="btnSaveDraft" class="btn btn-sm" type="button">&#128190; Save Draft</button>
+            </div>
+            <div class="export-group">
+              <button id="btnDownloadMd" class="btn btn-sm" type="button">&#11015;&#65039; .MD</button>
+              <button id="btnDownloadJson" class="btn btn-sm" type="button">&#11015;&#65039; .JSON</button>
+              <button id="btnPrint" class="btn btn-sm" type="button">&#128424;&#65039; Print / PDF</button>
+            </div>
+          </div>
+
+          <!-- Tabs Navigation -->
+          <nav class="tabs-nav" role="tablist" aria-label="Review sections">
+            <button class="tab-btn active" data-tab="audit" role="tab" aria-selected="true" type="button">
+              Audit Breakdown <span class="tab-count" id="tabCountAudit">0</span>
+            </button>
+            <button class="tab-btn" data-tab="brief" role="tab" aria-selected="false" type="button">
+              Editable Brief &amp; Checklist <span class="tab-count" id="tabCountBrief">0</span>
+            </button>
+            <button class="tab-btn" data-tab="questions" role="tab" aria-selected="false" type="button">
+              Client Questions <span class="tab-count" id="tabCountQuestions">0</span>
+            </button>
+            <button class="tab-btn" data-tab="followup" role="tab" aria-selected="false" type="button">
+              Client Reply Diff <span class="tab-count">New</span>
+            </button>
+          </nav>
+
+          <!-- TAB 1: Audit Breakdown -->
+          <div id="tab-audit" class="tab-panel active" role="tabpanel">
+            <div class="filter-pills" id="auditFilterBar">
+              <button class="filter-pill active" data-filter="all" type="button">All Items</button>
+              <button class="filter-pill" data-filter="Confirmed" type="button">&#9989; Confirmed</button>
+              <button class="filter-pill" data-filter="Unclear" type="button">&#9888;&#65039; Unclear</button>
+              <button class="filter-pill" data-filter="Missing" type="button">&#10060; Missing</button>
+            </div>
+            <div id="auditList" class="audit-list"></div>
+          </div>
+
+          <!-- TAB 2: Editable Brief & Deliverables Checklist -->
+          <div id="tab-brief" class="tab-panel" role="tabpanel">
+            <div class="brief-title-row">
+              <label for="projectTitleInput" class="hidden">Project Title</label>
+              <input id="projectTitleInput" class="text-input" type="text" value="Project Brief Draft" placeholder="Enter project brief title..." />
+            </div>
+
+            <div id="briefFieldsList" class="brief-field-list"></div>
+
+            <div class="section-divider">
+              <h3>&#9745;&#65039; Deliverables &amp; Scope Checklist</h3>
+              <span class="char-meta">Only confirmed deliverables marked Confirmed; open gates marked To be confirmed</span>
+            </div>
+
+            <div id="checklistContainer" class="checklist-items"></div>
+
+            <div class="add-row">
+              <label for="newChecklistInput" class="hidden">Add checklist deliverable</label>
+              <input id="newChecklistInput" class="text-input" type="text" placeholder="Add a confirmed deliverable or scope gate..." />
+              <select id="newChecklistStatus" class="text-input" style="width:auto;" aria-label="New deliverable status">
+                <option value="Confirmed">Confirmed</option>
+                <option value="To be confirmed">To be confirmed</option>
+              </select>
+              <button id="btnAddChecklist" class="btn btn-primary btn-sm" type="button">+ Add</button>
+            </div>
+          </div>
+
+          <!-- TAB 3: Prioritised Client Questions & Message Composer -->
+          <div id="tab-questions" class="tab-panel" role="tabpanel">
+            <div id="questionsList" class="q-list"></div>
+
+            <div class="add-row" style="margin-bottom: 18px;">
+              <label for="newQuestionInput" class="hidden">Add custom client question</label>
+              <input id="newQuestionInput" class="text-input" type="text" placeholder="Add a custom question for the client..." />
+              <select id="newQuestionPriority" class="text-input" style="width:auto;" aria-label="Question priority">
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+              <button id="btnAddQuestion" class="btn btn-sm" type="button">+ Add Question</button>
+            </div>
+
+            <div class="composer-box">
+              <div class="composer-head">
+                <strong>&#128232; Ready-to-Send Client Follow-Up</strong>
+                <div class="tone-pills" id="tonePills">
+                  <button class="filter-pill active" data-tone="email" type="button">Professional Email</button>
+                  <button class="filter-pill" data-tone="chat" type="button">Friendly Chat / WhatsApp</button>
+                  <button class="filter-pill" data-tone="bullets" type="button">Bullet List Only</button>
+                </div>
+              </div>
+              <label for="clientMessagePreview" class="hidden">Generated client follow-up message</label>
+              <textarea id="clientMessagePreview" class="message-preview"></textarea>
+              <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+                <button id="btnCopyMessage" class="btn btn-primary btn-sm" type="button">&#128203; Copy Client Message</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: Client Reply Diff & Re-Review -->
+          <div id="tab-followup" class="tab-panel" role="tabpanel">
+            <p style="margin-top:0; color:var(--text-muted); font-size:13.5px;">
+              Once your client answers your clarifying questions, paste their reply below. BriefReady will compare
+              <strong>Before vs. After</strong> and show which missing decisions are now confirmed.
+            </p>
+            <div style="margin-bottom:10px;">
+              <button id="btnSampleReply" class="sample-chip" type="button">&#128172; Load Sample Client Reply</button>
+            </div>
+            <label for="clientReplyInput" class="hidden">Client follow-up reply</label>
+            <textarea
+              id="clientReplyInput"
+              class="request-textarea"
+              style="min-height:110px;"
+              placeholder="Paste the client's reply here (e.g., We need 5 pages: Home, Menu, About, Catering, Contact. Budget is $2,200, launch by June 10. We will provide all photos and text copy...)"
+            ></textarea>
+            <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+              <button id="btnCompareReply" class="btn btn-primary" type="button">&#128260; Re-Analyze &amp; Compare</button>
+            </div>
+
+            <div id="diffResults" class="hidden" style="margin-top:16px;">
+              <div class="diff-banner">
+                <div class="diff-stat">
+                  <span class="metric-label">Before</span>
+                  <strong id="diffBefore">0%</strong>
+                </div>
+                <div class="diff-stat">
+                  <span class="metric-label">After Reply</span>
+                  <strong id="diffAfter" style="color:var(--confirmed-dot);">0%</strong>
+                </div>
+                <div class="diff-stat">
+                  <span class="metric-label">Readiness Gain</span>
+                  <strong id="diffDelta" style="color:var(--primary);">+0%</strong>
+                </div>
+              </div>
+
+              <div id="diffDetails" class="audit-list"></div>
+
+              <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+                <button id="btnApplyDiff" class="btn btn-primary" type="button">&#9989; Apply Updated Brief to Workspace</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div><strong>BriefReady v2.0</strong> &bull; Built by <strong>Team Cithes</strong> (Cithes R, Yukesh Hari S, Jeya Harini S)</div>
+    <div>Deterministic Grounded Engine &bull; Strict Verbatim Citations &bull; Zero Server Data Retention</div>
+  </footer>
+
+  <!-- Local Drafts Slide-Over Drawer -->
+  <aside id="draftsDrawer" class="drawer" aria-label="Saved local drafts">
+    <div class="drawer-head">
+      <strong>&#128193; Local Draft Vault (Browser Only)</strong>
+      <button id="btnCloseDrawer" class="btn btn-ghost btn-sm" type="button">&#10005;</button>
+    </div>
+    <div id="draftsList" class="drawer-body"></div>
+    <div class="drawer-foot">
+      <span class="char-meta">Stored locally in your browser only.</span>
+      <button id="btnWipeDrafts" class="btn btn-danger btn-sm" type="button">Wipe All Local Data</button>
+    </div>
+  </aside>
+
+  <!-- How It Works / Responsible Design Modal -->
+  <div id="infoModal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="infoModalTitle">&#128737;&#65039; How BriefReady Guarantees Zero Guesswork</strong>
+        <button id="btnCloseModal" class="btn btn-ghost btn-sm" type="button">&#10005;</button>
+      </div>
+      <div class="modal-body">
+        <h4>1. Strict Verbatim Grounding</h4>
+        <p>
+          Every item labeled <strong>Confirmed</strong> or <strong>Unclear</strong> must pass our server-side
+          <strong>Grounding Verifier</strong>, proving that its cited phrase appears verbatim inside your original pasted text.
+          No deliverables, deadlines, or budgets are ever silently invented.
+        </p>
+        <h4>2. Explicit &ldquo;To be confirmed&rdquo; Boundaries</h4>
+        <p>
+          BriefReady checks 9 essential project dimensions (Goal, Pages/Scope, Features, Timeline, Budget, Tech/Hosting,
+          Content Ownership, Revisions, Definition of Done). Any dimension missing from the client&rsquo;s message is automatically
+          marked <strong>To be confirmed</strong> in the editable brief and converted into prioritised client questions.
+        </p>
+        <h4>3. Privacy &amp; Security by Design</h4>
+        <p>
+          Requests are processed ephemerally in memory with zero database logging. Built-in PII detection alerts you if emails,
+          phone numbers, or URLs appear in pasted chats before you export. Strict CSP headers, rate limiting, and HTML escaping
+          protect against XSS and abuse.
+        </p>
+        <h4>Team Cithes</h4>
+        <p>Cithes R &bull; Yukesh Hari S &bull; Jeya Harini S</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
